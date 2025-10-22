@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>JS Industry — Invoice Manager (Web)</title>
+  <style>
+    :root{
+      --blue:#1F6FEB;
+      --muted:#666;
+      --container: #fff;
+      --accent-bg:#E8F0FF;
+    }
+    body{font-family: "Segoe UI", Tahoma, Arial; margin:0; background:#f4f6fb; color:#222;}
+    .container{max-width:1000px;margin:18px auto;padding:14px;background:var(--container);box-shadow:0 2px 6px rgba(0,0,0,0.08);border-radius:6px;}
+    header{padding:8px 12px;border-bottom:1px solid #e6e9ef}
+    .title{font-size:20px;font-weight:700;color:var(--blue)}
+    .subtitle{font-size:12px;color:var(--muted)}
+    .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+    label{font-size:13px;color:#333;margin-right:6px}
+    input[type="text"], input[type="number"]{padding:6px;border:1px solid #ccc;border-radius:4px}
+    .table{width:100%;overflow:auto;border:1px solid #e0e4ee;border-radius:4px;background:#fff}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:8px 6px;border-bottom:1px solid #eee;text-align:center}
+    th{background:var(--accent-bg);font-weight:700;color:#0b2f66}
+    .controls{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+    .btn{background:var(--blue);color:#fff;padding:8px 12px;border-radius:6px;border:none;cursor:pointer}
+    .btn.secondary{background:#4b5563}
+    .grand{font-weight:700;font-size:16px;color:#0b2f66}
+    @media (max-width:700px){
+      .row{flex-direction:column}
+      th,td{font-size:12px;padding:6px}
+    }
+    .small{font-size:12px;color:#666}
+    .preview-box{white-space:pre-wrap;background:#fafafa;padding:8px;border-radius:6px;border:1px solid #eee;max-height:350px;overflow:auto}
+    .left{display:flex;gap:8px;align-items:center}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title">JS INDUSTRY UPVC & ALUMINUM</div>
+      <div class="subtitle">Prop: Shaik Haseeb Pasha — Where Quality Meets Innovation</div>
+      <div class="small">GSTIN: 29GWQPP8560J1ZD  |  Contact: 7676666791</div>
+    </header>
+
+    <div style="padding:12px;">
+      <div class="row">
+        <div style="flex:1">
+          <label>Invoice No</label><br>
+          <input id="invoice_no" type="text" placeholder="Enter invoice no">
+        </div>
+        <div>
+          <label>Date</label><br>
+          <input id="date" type="text" value="" >
+        </div>
+        <div style="flex:2">
+          <label>Customer</label><br>
+          <input id="customer" type="text" placeholder="Customer name or company" style="width:100%">
+        </div>
+      </div>
+
+      <div class="row">
+        <label>Floor description</label>
+        <input id="floor" type="text" style="flex:1" value="GROUND FLOOR SLIDING WINDOWS">
+      </div>
+
+      <div class="table" style="margin-top:8px">
+        <table id="items_table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Width (ft)</th>
+              <th>Height (ft)</th>
+              <th>SFT/Unit</th>
+              <th>Qty</th>
+              <th>Total SFT</th>
+              <th>Rate ₹</th>
+              <th>Amount ₹</th>
+              <th>GST %</th>
+              <th>GST ₹</th>
+              <th>Total ₹</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="items_body">
+            <!-- rows inserted here -->
+          </tbody>
+        </table>
+      </div>
+
+      <div class="controls">
+        <div>
+          <button class="btn" id="add_row_btn">Add Row</button>
+          <button class="btn secondary" id="remove_last_btn">Remove Last</button>
+          <span style="margin-left:12px;font-size:13px;color:#555">Tip: enter Width, Height, Qty, Rate, GST — other values compute automatically</span>
+        </div>
+
+        <div class="left">
+          <div class="small">Grand Total</div>
+          <div class="grand" id="grand_total">0.00</div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn" id="preview_btn">Preview Invoice</button>
+        <button class="btn" id="generate_btn">Generate PDF</button>
+      </div>
+
+      <hr style="margin:16px 0">
+
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:700">Preview</div>
+          <div class="small">This shows a quick invoice preview (text). Use Generate PDF to download the styled invoice.</div>
+        </div>
+        <div id="preview_area" class="preview-box" style="margin-top:8px">No preview yet.</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  document.getElementById('date').value = new Date().toLocaleDateString('en-GB');
+  function toDec(v){
+    let n = parseFloat(String(v).replace(/[^0-9.\-]/g,''));
+    if (isNaN(n)) return 0;
+    return Math.round(n*100)/100;
+  }
+
+  function createRow(index){
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${index}</td>
+      <td><input class="w" type="number" step="0.01" min="0" /></td>
+      <td><input class="h" type="number" step="0.01" min="0" /></td>
+      <td class="sft_unit">0.00</td>
+      <td><input class="qty" type="number" step="1" min="1" value="1" /></td>
+      <td class="total_sft">0.00</td>
+      <td><input class="rate" type="number" step="0.01" min="0" value="0" /></td>
+      <td class="amount">0.00</td>
+      <td><input class="gst" type="number" step="0.01" min="0" value="18" /></td>
+      <td class="gst_amount">0.00</td>
+      <td class="total_row">0.00</td>
+      <td><button class="del small">Delete</button></td>
+    `;
+
+    const w = tr.querySelector('.w');
+    const h = tr.querySelector('.h');
+    const qty = tr.querySelector('.qty');
+    const rate = tr.querySelector('.rate');
+    const gst = tr.querySelector('.gst');
+
+    function recalcRow(){
+      const wv = toDec(w.value);
+      const hv = toDec(h.value);
+      const qv = toDec(qty.value);
+      const rv = toDec(rate.value);
+      const gstp = toDec(gst.value);
+
+      const sftUnit = Math.round((wv * hv) * 100)/100;
+      const totalSft = Math.round((sftUnit * qv) * 100)/100;
+      const amount = Math.round((totalSft * rv) * 100)/100;
+      const gstAmount = Math.round((amount * gstp / 100) * 100)/100;
+      const rowTotal = Math.round((amount + gstAmount) * 100)/100;
+
+      tr.querySelector('.sft_unit').innerText = sftUnit.toFixed(2);
+      tr.querySelector('.total_sft').innerText = totalSft.toFixed(2);
+      tr.querySelector('.amount').innerText = amount.toFixed(2);
+      tr.querySelector('.gst_amount').innerText = gstAmount.toFixed(2);
+      tr.querySelector('.total_row').innerText = rowTotal.toFixed(2);
+
+      updateGrandTotal();
+    }
+
+    [w,h,qty,rate,gst].forEach(inp => inp.addEventListener('input', recalcRow));
+    tr.querySelector('.del').addEventListener('click', function(){ tr.remove(); refreshIndexes(); updateGrandTotal(); });
+    return tr;
+  }
+
+  function refreshIndexes(){
+    const rows = document.querySelectorAll('#items_body tr');
+    rows.forEach((r,i)=> r.querySelector('td').innerText = i+1);
+  }
+
+  function updateGrandTotal(){
+    const rows = document.querySelectorAll('#items_body tr');
+    let gt = 0;
+    rows.forEach(r=>{ const v = parseFloat(r.querySelector('.total_row').innerText || '0'); gt += isNaN(v) ? 0 : v; });
+    document.getElementById('grand_total').innerText = gt.toFixed(2);
+  }
+
+  function addRow(){
+    const tbody = document.getElementById('items_body');
+    const idx = tbody.children.length + 1;
+    const r = createRow(idx);
+    tbody.appendChild(r);
+  }
+
+  document.getElementById('add_row_btn').addEventListener('click', addRow);
+  document.getElementById('remove_last_btn').addEventListener('click', function(){ const tbody = document.getElementById('items_body'); if(tbody.lastElementChild) tbody.removeChild(tbody.lastElementChild); refreshIndexes(); updateGrandTotal(); });
+
+  document.getElementById('preview_btn').addEventListener('click', function(){
+    const data = collectData();
+    const lines = [];
+    lines.push("JS INDUSTRY UPVC & ALUMINUM");
+    lines.push("Prop: Shaik Haseeb Pasha");
+    lines.push("GSTIN: 29GWQPP8560J1ZD");
+    lines.push("Shop No. 3, Backside Soham Electronics, 505, 2nd Main Road, Basavakalyan, Dist. Bidar, Karnataka - 585327");
+    lines.push("");
+    lines.push(`Invoice No: ${data.invoice_no}    Date: ${data.date}`);
+    lines.push(`Customer: ${data.customer}`);
+    lines.push(`Floor: ${data.floor}`);
+    lines.push("");
+    lines.push("Sr  W(ft)  H(ft)  SFT/u  Qty  T SFT  Rate  Amount  GST%  GST  Total");
+    lines.push("---------------------------------------------------------------");
+    data.items.forEach((it,i)=>{ lines.push(`${i+1}   ${it.width}   ${it.height}   ${it.sft_unit}   ${it.qty}   ${it.total_sft}   ${it.rate}   ${it.amount}   ${it.gst}   ${it.gst_amount}   ${it.total}`); });
+    lines.push("---------------------------------------------------------------");
+    lines.push(`Grand Total: ₹ ${data.grand_total}`);
+    document.getElementById('preview_area').innerText = lines.join("\n");
+  });
+
+  function collectData(){
+    const invoice_no = document.getElementById('invoice_no').value;
+    const date = document.getElementById('date').value;
+    const customer = document.getElementById('customer').value;
+    const floor = document.getElementById('floor').value;
+    const rows = document.querySelectorAll('#items_body tr');
+    const items = [];
+    rows.forEach(r=>{
+      items.push({
+        width: r.querySelector('.w').value || "0",
+        height: r.querySelector('.h').value || "0",
+        sft_unit: r.querySelector('.sft_unit').innerText || "0",
+        qty: r.querySelector('.qty').value || "0",
+        total_sft: r.querySelector('.total_sft').innerText || "0",
+        rate: r.querySelector('.rate').value || "0",
+        amount: r.querySelector('.amount').innerText || "0",
+        gst: r.querySelector('.gst').value || "0",
+        gst_amount: r.querySelector('.gst_amount').innerText || "0",
+        total: r.querySelector('.total_row').innerText || "0"
+      });
+    });
+    return { invoice_no, date, customer, floor, items, grand_total: document.getElementById('grand_total').innerText };
+  }
+
+  document.getElementById('generate_btn').addEventListener('click', function(){
+    const data = collectData();
+    if(data.items.length === 0){ alert("Add at least one item."); return; }
+    fetch('/generate_pdf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      .then(resp=>{ if(!resp.ok) throw new Error('Failed to create PDF'); return resp.blob(); })
+      .then(blob=>{ const url = window.URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; const name = `Invoice_${data.invoice_no || new Date().getTime()}.pdf`; a.download = name; document.body.appendChild(a); a.click(); a.remove(); window.URL.revokeObjectURL(url); })
+      .catch(err=>{ alert("Error generating PDF: " + err.message); });
+  });
+
+  addRow();
+</script>
+</body>
+</html>
